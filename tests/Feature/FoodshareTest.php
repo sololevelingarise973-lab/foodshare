@@ -286,4 +286,49 @@ class FoodshareTest extends TestCase
             'longitude' => 106.641,
         ]);
     }
+
+    public function test_catalog_search_by_restaurant_name_is_case_insensitive(): void
+    {
+        $this->get(route('home', ['q' => 'ORU']))
+            ->assertOk()
+            ->assertSee('ORU Indonesia')
+            ->assertDontSee('Restoran tidak ditemukan');
+
+        $this->get(route('home', ['q' => 'oru']))
+            ->assertOk()
+            ->assertSee('ORU Indonesia')
+            ->assertDontSee('Restoran tidak ditemukan');
+
+        $this->get(route('home', ['q' => 'daniel']))
+            ->assertOk()
+            ->assertSee("Daniel's Coffee")
+            ->assertDontSee('Restoran tidak ditemukan');
+
+        $this->get(route('home', ['q' => 'xyznotfound999']))
+            ->assertOk()
+            ->assertSee('Restoran tidak ditemukan');
+    }
+
+    public function test_demo_accounts_can_login_and_trusted_proxy_generates_https_form_actions(): void
+    {
+        $this->post(route('login.post'), ['username' => 'niel', 'password' => '123'])
+            ->assertRedirect(route('home'));
+        $this->assertAuthenticated();
+        $this->post(route('logout'))->assertRedirect(route('home'));
+        $this->assertGuest();
+
+        $this->post(route('login.post'), ['username' => 'resto1', 'password' => '123'])
+            ->assertRedirect(route('mitra.dashboard'));
+        $this->assertAuthenticated();
+        $this->post(route('logout'))->assertRedirect(route('home'));
+
+        $this->withHeaders([
+            'X-Forwarded-Proto' => 'https',
+            'X-Forwarded-Host' => 'foodshare.example.com',
+            'X-Forwarded-Port' => '443',
+        ])->get('http://foodshare.example.com/')
+            ->assertOk()
+            ->assertSee('action="https://foodshare.example.com/login"', false)
+            ->assertDontSee('action="http://foodshare.example.com/login"', false);
+    }
 }

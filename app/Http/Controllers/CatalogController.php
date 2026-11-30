@@ -26,11 +26,11 @@ class CatalogController extends Controller
         }
 
         if ($search !== '') {
-            $like = '%' . $search . '%';
+            $like = '%' . mb_strtolower($search) . '%';
             $query->where(function ($q) use ($like) {
-                $q->where('nama', 'like', $like)
-                    ->orWhere('lokasi', 'like', $like)
-                    ->orWhereHas('menuItems', fn ($mq) => $mq->where('nama', 'like', $like));
+                $q->whereRaw('LOWER(nama) LIKE ?', [$like])
+                    ->orWhereRaw('LOWER(lokasi) LIKE ?', [$like])
+                    ->orWhereHas('menuItems', fn ($mq) => $mq->whereRaw('LOWER(nama) LIKE ?', [$like]));
             });
         }
 

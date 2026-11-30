@@ -113,7 +113,7 @@
             @endif
             <div class="relative w-full md:flex-1">
                 <i class="fa-solid fa-magnifying-glass absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"></i>
-                <input type="text" name="q" value="{{ $search }}" placeholder="Cari nama restoran, lokasi, atau menu..." class="w-full pl-11 pr-4 py-3 bg-slate-50 dark:bg-slate-800 rounded-2xl text-sm focus:outline-none text-slate-800 dark:text-slate-100">
+                <input type="text" id="catalogSearchInput" name="q" value="{{ $search }}" oninput="filterRestoCards(this.value)" placeholder="Cari nama restoran, lokasi, atau menu..." class="w-full pl-11 pr-4 py-3 bg-slate-50 dark:bg-slate-800 rounded-2xl text-sm focus:outline-none text-slate-800 dark:text-slate-100">
             </div>
             <div class="flex flex-wrap sm:flex-nowrap w-full md:w-auto gap-2">
                 <select name="kategori" onchange="this.form.submit()" class="w-full sm:w-auto bg-slate-50 dark:bg-slate-800 rounded-2xl px-4 py-3 text-sm font-medium text-slate-700 dark:text-slate-200 outline-none cursor-pointer">
@@ -137,7 +137,7 @@
     <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div class="flex justify-between items-center mb-6">
             <p class="text-sm text-slate-500 dark:text-slate-400 font-medium">
-                Menampilkan <span class="font-bold text-brandPrimary">{{ $restaurants->count() }} Resto</span> tersedia
+                Menampilkan <span id="restoCountText" class="font-bold text-brandPrimary">{{ $restaurants->count() }} Resto</span> tersedia
                 @if($userLat !== null)
                     <span class="ml-2 text-xs bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 px-2.5 py-1 rounded-full font-semibold">
                         <i class="fa-solid fa-location-dot mr-1"></i> Jarak dihitung dari lokasi Anda
@@ -158,14 +158,15 @@
                 <p class="text-xs text-slate-500 mt-1">Coba kata kunci atau kategori lain.</p>
             </div>
         @else
-            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-7">
+            <div id="restoGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-7">
                 @foreach($restaurants as $resto)
                     @php
                         $avg = $resto->average_rating;
                         $availCount = $resto->menuItems->where('stok', '>', 0)->count();
                         $lowStock = $resto->menuItems->contains(fn ($m) => $m->stok === 1);
+                        $searchBlob = mb_strtolower($resto->nama . ' ' . $resto->lokasi . ' ' . $resto->kategori . ' ' . $resto->menuItems->pluck('nama')->implode(' '));
                     @endphp
-                    <a href="{{ route('resto.show', $resto->slug) }}" class="card-hover group bg-white dark:bg-slate-900 rounded-3xl overflow-hidden shadow-md hover:shadow-xl border border-slate-100 dark:border-slate-800 flex flex-col justify-between">
+                    <a href="{{ route('resto.show', $resto->slug) }}" data-search="{{ $searchBlob }}" class="resto-card card-hover group bg-white dark:bg-slate-900 rounded-3xl overflow-hidden shadow-md hover:shadow-xl border border-slate-100 dark:border-slate-800 flex flex-col justify-between">
                         <div>
                             <div class="relative h-52 overflow-hidden bg-slate-100 dark:bg-slate-800">
                                 <img src="{{ $resto->image_url }}" alt="{{ $resto->nama }}" class="w-full h-full object-cover group-hover:scale-105 transition duration-500">
@@ -204,6 +205,13 @@
                         </div>
                     </a>
                 @endforeach
+            </div>
+            <div id="liveSearchEmpty" class="hidden bg-white dark:bg-slate-900 rounded-3xl p-14 text-center border border-slate-100 dark:border-slate-800 shadow-sm">
+                <div class="w-16 h-16 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center text-2xl mx-auto mb-3">
+                    <i class="fa-solid fa-store-slash"></i>
+                </div>
+                <h3 class="font-bold text-lg text-slate-800 dark:text-white">Tidak ada restoran yang cocok</h3>
+                <p class="text-xs text-slate-500 mt-1">Coba kata kunci atau kategori lain.</p>
             </div>
         @endif
     </section>
@@ -283,6 +291,26 @@
             url.searchParams.set('urutan', 'terdekat');
             window.location.href = url.toString();
         }, () => showToast('Izin lokasi ditolak oleh browser.', 'error'));
+    }
+
+    function filterRestoCards(rawQuery) {
+        const q = (rawQuery || '').trim().toLowerCase();
+        const cards = document.querySelectorAll('#restoGrid .resto-card');
+        if (!cards.length) return;
+
+        let visible = 0;
+        cards.forEach(card => {
+            const haystack = card.dataset.search || '';
+            const match = q === '' || haystack.includes(q);
+            card.classList.toggle('hidden', !match);
+            if (match) visible++;
+        });
+
+        const countEl = document.getElementById('restoCountText');
+        if (countEl) countEl.textContent = `${visible} Resto`;
+
+        const emptyEl = document.getElementById('liveSearchEmpty');
+        if (emptyEl) emptyEl.classList.toggle('hidden', visible > 0);
     }
 
     document.addEventListener('DOMContentLoaded', renderCatalogMap);
